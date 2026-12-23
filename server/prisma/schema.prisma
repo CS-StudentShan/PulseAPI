@@ -1,0 +1,58 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MonitorStatus {
+  pending
+  operational
+  degraded
+  down
+}
+
+model Monitor {
+  id           Int           @id @default(autoincrement())
+  name         String
+  url          String
+  status       MonitorStatus @default(pending)
+  responseTime Int?
+  uptime       Float?
+  interval     Int           @default(60)
+  isActive     Boolean       @default(true)
+  lastChecked  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  checks    MonitorCheck[]
+  incidents Incident[]
+}
+
+model MonitorCheck {
+  id           Int           @id @default(autoincrement())
+  monitorId    Int
+  status       MonitorStatus
+  responseTime Int?
+  statusCode   Int?
+  errorMessage String?
+  checkedAt    DateTime      @default(now())
+
+  monitor Monitor @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@index([monitorId, checkedAt])
+}
+
+model Incident {
+  id         Int       @id @default(autoincrement())
+  monitorId  Int
+  reason     String
+  startedAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  monitor Monitor @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@index([monitorId, startedAt])
+}

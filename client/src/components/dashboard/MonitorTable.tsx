@@ -9,6 +9,7 @@ const statusStyles = {
   operational: "bg-emerald-500/10 text-emerald-400",
   degraded: "bg-amber-500/10 text-amber-400",
   down: "bg-red-500/10 text-red-400",
+  pending: "bg-slate-700 text-slate-300",
 };
 
 export default function MonitorTable({
@@ -17,7 +18,6 @@ export default function MonitorTable({
   return (
     <section className="rounded-xl border border-slate-800 bg-[#101827] overflow-hidden">
 
-      {/* Table Header */}
       <div className="flex items-center justify-between p-6">
         <div>
           <h2 className="text-lg font-semibold">
@@ -34,7 +34,6 @@ export default function MonitorTable({
         </span>
       </div>
 
-      {/* Monitoring Table */}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm whitespace-nowrap">
 
@@ -62,9 +61,9 @@ export default function MonitorTable({
               monitors.map((monitor) => (
                 <tr
                   key={monitor.id}
-                  className="border-t border-slate-800 transition-colors hover:bg-slate-800/30"
+                  className="border-t border-slate-800 hover:bg-slate-800/30"
                 >
-                  {/* Endpoint Name */}
+
                   <td className="px-6 py-4">
                     <p className="font-medium text-white">
                       {monitor.name}
@@ -73,9 +72,14 @@ export default function MonitorTable({
                     <p className="text-xs text-slate-500 mt-1">
                       {monitor.url}
                     </p>
+
+                    {monitor.isActive === false && (
+                      <p className="text-xs text-amber-400 mt-1">
+                        Inactive
+                      </p>
+                    )}
                   </td>
 
-                  {/* Status */}
                   <td className="px-6 py-4">
                     <span
                       className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs capitalize ${statusStyles[monitor.status]}`}
@@ -85,42 +89,34 @@ export default function MonitorTable({
                     </span>
                   </td>
 
-                  {/* Response Time */}
                   <td className="px-6 py-4">
-                    <span
-                      className={
-                        monitor.responseTime === null
-                          ? "text-red-400"
-                          : monitor.responseTime > 300
-                          ? "text-amber-400"
-                          : "text-slate-200"
-                      }
-                    >
-                      {monitor.responseTime === null
-                        ? "Timeout"
-                        : `${monitor.responseTime} ms`}
+                    {monitor.responseTime === null
+                      ? monitor.status === "pending"
+                        ? "Not checked"
+                        : "Unavailable"
+                      : `${monitor.responseTime} ms`}
+                  </td>
+
+                  <td className="px-6 py-4">
+                    <span className={
+                      monitor.uptime === null
+                        ? "text-slate-400"
+                        : monitor.uptime >= 99
+                        ? "text-emerald-400"
+                        : monitor.uptime >= 95
+                        ? "text-amber-400"
+                        : "text-red-400"
+                    }>
+                      {monitor.uptime === null
+                        ? "N/A"
+                        : `${monitor.uptime.toFixed(2)}%`}
                     </span>
                   </td>
 
-                  {/* Uptime */}
-                  <td className="px-6 py-4">
-                    <span
-                      className={
-                        monitor.uptime >= 99
-                          ? "text-emerald-400"
-                          : monitor.uptime >= 95
-                          ? "text-amber-400"
-                          : "text-red-400"
-                      }
-                    >
-                      {monitor.uptime.toFixed(2)}%
-                    </span>
-                  </td>
-
-                  {/* Last Checked */}
                   <td className="px-6 py-4 text-slate-400">
                     {monitor.lastChecked}
                   </td>
+
                 </tr>
               ))
             )}
@@ -128,7 +124,6 @@ export default function MonitorTable({
         </table>
       </div>
 
-      {/* Table Footer */}
       <div className="border-t border-slate-800 px-6 py-4 text-xs text-slate-500">
         Showing {monitors.length} monitored endpoints
       </div>

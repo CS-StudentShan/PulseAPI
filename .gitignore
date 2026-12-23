@@ -8,3 +8,12 @@ build/
 .vscode/
 coverage/
 *.tsbuildinfo
+
+# AI development tooling
+.claude/
+.windsurf/
+.agents/
+skills-lock.json
+CLAUDE.md
+
+server/src/generated/prisma/

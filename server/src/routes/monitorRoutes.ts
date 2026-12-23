@@ -1,67 +1,132 @@
 
 import { Router } from "express";
-import { monitors } from "../data/monitors.js";
+import { prisma } from "../config/database.js";
+import monitorWriteRoutes from "./monitorWriteRoutes.js";
 
 const router = Router();
 
 // GET all monitors
-router.get("/", (_req, res) => {
-  res.json(monitors);
+router.get("/", async (_req, res) => {
+  try {
+    const monitors = await prisma.monitor.findMany({
+      orderBy: {
+        id: "asc",
+      },
+    });
+
+    res.json(
+      monitors.map((monitor) => ({
+        ...monitor,
+        lastChecked:
+          monitor.lastChecked?.toISOString() ?? "Not checked",
+      }))
+    );
+  } catch {
+    res.status(500).json({
+      message: "Failed to retrieve monitors",
+    });
+  }
 });
 
 // GET dashboard statistics
-router.get("/stats", (_req, res) => {
-  const total = monitors.length;
+router.get("/stats", async (_req, res) => {
+  try {
+    const monitors = await prisma.monitor.findMany();
 
-  const operational = monitors.filter(
-    (m) => m.status === "operational"
-  ).length;
+    const total = monitors.length;
 
-  const down = monitors.filter(
-    (m) => m.status === "down"
-  ).length;
+    const operational = monitors.filter(
+      (m) => m.status === "operational"
+    ).length;
 
-  const degraded = monitors.filter(
-    (m) => m.status === "degraded"
-  ).length;
+    const down = monitors.filter(
+      (m) => m.status === "down"
+    ).length;
 
-  const averageUptime = total
-    ? monitors.reduce((sum, m) => sum + m.uptime, 0) / total
-    : 0;
+    const degraded = monitors.filter(
+      (m) => m.status === "degraded"
+    ).length;
 
-  const responding = monitors.filter(
-    (m) => m.responseTime !== null
-  );
+    const pending = monitors.filter(
+      (m) => m.status === "pending"
+    ).length;
 
-  const averageLatency = responding.length
-    ? responding.reduce(
-        (sum, m) => sum + (m.responseTime ?? 0), 0
-      ) / responding.length
-    : 0;
+    const uptimeRecords = monitors.filter(
+      (m) => m.uptime !== null
+    );
 
-  res.json({
-    total,
-    operational,
-    down,
-    degraded,
-    averageUptime: Number(averageUptime.toFixed(2)),
-    averageLatency: Math.round(averageLatency),
-  });
-});
+    const averageUptime = uptimeRecords.length
+      ? uptimeRecords.reduce(
+          (sum, m) => sum + (m.uptime ?? 0),
+          0
+        ) / uptimeRecords.length
+      : 0;
 
-// GET a specific monitor
-router.get("/:id", (req, res) => {
-  const id = Number(req.params.id);
-  const monitor = monitors.find((m) => m.id === id);
+    const responding = monitors.filter(
+      (m) => m.responseTime !== null
+    );
 
-  if (!monitor) {
-    res.status(404).json({
-      message: "Monitor not found",
+    const averageLatency = responding.length
+      ? responding.reduce(
+          (sum, m) => sum + (m.responseTime ?? 0),
+          0
+        ) / responding.length
+      : 0;
+
+    res.json({
+      total,
+      operational,
+      down,
+      degraded,
+      pending,
+      averageUptime: Number(averageUptime.toFixed(2)),
+      averageLatency: Math.round(averageLatency),
     });
-    return;
-  }
 
-  res.json(monitor);
+  } catch {
+    res.status(500).json({
+      message: "Failed to retrieve statistics",
+    });
+  }
 });
+
+// GET an individual monitor
+router.get("/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      res.status(400).json({
+        message: "Invalid monitor ID",
+      });
+      return;
+    }
+
+    const monitor = await prisma.monitor.findUnique({
+      where: { id },
+    });
+
+    if (!monitor) {
+      res.status(404).json({
+        message: "Monitor not found",
+      });
+      return;
+    }
+
+    res.json({
+      ...monitor,
+      lastChecked:
+        monitor.lastChecked?.toISOString() ?? "Not checked",
+    });
+
+  } catch {
+    res.status(500).json({
+      message: "Failed to retrieve monitor",
+    });
+  }
+});
+
+// Register create, update and delete routes
+router.use(monitorWriteRoutes);
 
 export default router;

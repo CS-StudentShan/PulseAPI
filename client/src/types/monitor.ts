@@ -1,11 +1,22 @@
+
+export type MonitorStatus =
+  | "pending"
+  | "operational"
+  | "degraded"
+  | "down";
+
 export interface Monitor {
   id: number;
   name: string;
   url: string;
-  status: "operational" | "degraded" | "down";
+  status: MonitorStatus;
   responseTime: number | null;
-  uptime: number;
+  uptime: number | null;
   lastChecked: string;
+  interval?: number;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface LatencyData {

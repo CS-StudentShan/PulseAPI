@@ -21,23 +21,54 @@ export interface DashboardStats {
   operational: number;
   down: number;
   degraded: number;
+  pending: number;
   averageUptime: number;
   averageLatency: number;
 }
 
-export async function getHealth(): Promise<HealthResponse> {
+export interface CreateMonitorData {
+  name: string;
+  url: string;
+  interval: number;
+}
+
+export interface UpdateMonitorData {
+  name: string;
+  interval: number;
+}
+
+export async function getHealth() {
   const response = await api.get<HealthResponse>("/health");
   return response.data;
 }
 
-export async function getMonitors(): Promise<Monitor[]> {
+export async function getMonitors() {
   const response = await api.get<Monitor[]>("/monitors");
   return response.data;
 }
 
-export async function getStats(): Promise<DashboardStats> {
-  const response = await api.get<DashboardStats>("/monitors/stats");
+export async function getStats() {
+  const response = await api.get<DashboardStats>(
+    "/monitors/stats"
+  );
   return response.data;
+}
+
+export async function createMonitor(data: CreateMonitorData) {
+  const response = await api.post("/monitors", data);
+  return response.data;
+}
+
+export async function updateMonitor(
+  id: number,
+  data: UpdateMonitorData
+) {
+  const response = await api.patch(`/monitors/${id}`, data);
+  return response.data;
+}
+
+export async function deleteMonitor(id: number) {
+  await api.delete(`/monitors/${id}`);
 }
 
 export default api;
