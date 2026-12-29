@@ -1,10 +1,10 @@
-
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
 
 import monitorRoutes from "./routes/monitorRoutes.js";
+import incidentRoutes from "./routes/incidentRoutes.js";
 import { startMonitoringWorker } from "./workers/monitorWorker.js";
 
 dotenv.config();
@@ -12,26 +12,41 @@ dotenv.config();
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
 
+const publicDemo =
+  process.env.PUBLIC_DEMO === "true" ||
+  process.env.NODE_ENV === "production";
+
 const allowedOrigins = [
   "http://localhost:5173",
+  "http://127.0.0.1:5173",
   process.env.CLIENT_ORIGIN,
-].filter((origin): origin is string => Boolean(origin));
-
-const publicDemo =
-  process.env.NODE_ENV === "production" ||
-  process.env.PUBLIC_DEMO === "true";
+].filter(Boolean);
 
 app.use(helmet());
-app.use(cors({ origin: allowedOrigins }));
-app.use(express.json());
 
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Origin not allowed by CORS"));
+      }
+    },
+  })
+);
+
+app.use(express.json({ limit: "100kb" }));
+
+// Root endpoint
 app.get("/", (_req, res) => {
   res.json({
-    message: "Welcome to PulseAPI",
-    version: "0.3.0",
+    service: "PulseAPI",
+    status: "running",
   });
 });
 
+// Health endpoint
 app.get("/api/health", (_req, res) => {
   res.json({
     status: "operational",
@@ -41,11 +56,11 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
+// Protect public demo from database modifications
 app.use("/api/monitors", (req, res, next) => {
-  if (
-    publicDemo &&
-    !["GET", "HEAD", "OPTIONS"].includes(req.method)
-  ) {
+  const allowedMethods = ["GET", "HEAD", "OPTIONS"];
+
+  if (publicDemo && !allowedMethods.includes(req.method)) {
     res.status(403).json({
       message: "Public demo is read-only",
     });
@@ -55,8 +70,11 @@ app.use("/api/monitors", (req, res, next) => {
   next();
 });
 
+// API routes
 app.use("/api/monitors", monitorRoutes);
+app.use("/api/incidents", incidentRoutes);
 
+// Start server
 app.listen(
   PORT,
   publicDemo ? "0.0.0.0" : "127.0.0.1",
