@@ -2,6 +2,7 @@
 import { Router } from "express";
 import { prisma } from "../config/database.js";
 import monitorWriteRoutes from "./monitorWriteRoutes.js";
+import { HEALTH_CHECK_URL } from "../services/healthCheck.js";
 
 const router = Router();
 
@@ -9,9 +10,7 @@ const router = Router();
 router.get("/", async (_req, res) => {
   try {
     const monitors = await prisma.monitor.findMany({
-      orderBy: {
-        id: "asc",
-      },
+      orderBy: { id: "asc" },
     });
 
     res.json(
@@ -82,7 +81,6 @@ router.get("/stats", async (_req, res) => {
       averageUptime: Number(averageUptime.toFixed(2)),
       averageLatency: Math.round(averageLatency),
     });
-
   } catch {
     res.status(500).json({
       message: "Failed to retrieve statistics",
@@ -90,7 +88,57 @@ router.get("/stats", async (_req, res) => {
   }
 });
 
-// GET an individual monitor
+// GET real monitoring history
+router.get("/live/history", async (_req, res) => {
+  try {
+    const monitor = await prisma.monitor.findFirst({
+      where: {
+        name: "PulseAPI Health (Live)",
+        url: HEALTH_CHECK_URL,
+      },
+    });
+
+    if (!monitor) {
+      res.json({
+        monitorName: null,
+        points: [],
+      });
+      return;
+    }
+
+    const since = new Date(
+      Date.now() - 24 * 60 * 60 * 1000
+    );
+
+    const checks = await prisma.monitorCheck.findMany({
+      where: {
+        monitorId: monitor.id,
+        checkedAt: {
+          gte: since,
+        },
+      },
+      orderBy: {
+        checkedAt: "desc",
+      },
+      take: 500,
+    });
+
+    res.json({
+      monitorName: monitor.name,
+      points: checks.reverse().map((check) => ({
+        time: check.checkedAt.toISOString(),
+        latency: check.responseTime,
+        status: check.status,
+      })),
+    });
+  } catch {
+    res.status(500).json({
+      message: "Failed to retrieve monitoring history",
+    });
+  }
+});
+
+// GET individual monitor
 router.get("/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -118,7 +166,6 @@ router.get("/:id", async (req, res) => {
       lastChecked:
         monitor.lastChecked?.toISOString() ?? "Not checked",
     });
-
   } catch {
     res.status(500).json({
       message: "Failed to retrieve monitor",
