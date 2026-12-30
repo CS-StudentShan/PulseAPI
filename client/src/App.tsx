@@ -9,6 +9,7 @@ import {
 import Sidebar from "./components/layout/Sidebar";
 import Dashboard from "./pages/Dashboard";
 import Monitors from "./pages/Monitors";
+import Incidents from "./pages/Incidents";
 
 function App() {
   return (
@@ -18,11 +19,23 @@ function App() {
         <Sidebar />
 
         <Routes>
-          <Route path="/" element={<Dashboard />} />
+          <Route
+            path="/"
+            element={<Dashboard />}
+          />
 
           <Route
             path="/monitors"
             element={<Monitors />}
+          />
+
+          <Route
+            path="/incidents"
+            element={
+              <main className="flex-1 min-w-0 p-5 md:p-8">
+                <Incidents />
+              </main>
+            }
           />
 
           <Route

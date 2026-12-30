@@ -3,6 +3,7 @@ import {
   Activity,
   LayoutDashboard,
   Globe,
+  AlertTriangle,
   Code,
 } from "lucide-react";
 
@@ -18,6 +19,11 @@ const navigation = [
     name: "Monitors",
     icon: Globe,
     path: "/monitors",
+  },
+  {
+    name: "Incidents",
+    icon: AlertTriangle,
+    path: "/incidents",
   },
 ];
 
@@ -37,6 +43,7 @@ export default function Sidebar() {
           <h1 className="text-xl font-bold">
             Pulse<span className="text-emerald-400">API</span>
           </h1>
+
           <p className="text-xs text-slate-500">
             Developer Platform
           </p>
@@ -66,7 +73,10 @@ export default function Sidebar() {
       <div className="hidden md:block mt-auto border-t border-slate-800 pt-5">
         <div className="flex items-center gap-3 text-slate-400">
           <Code size={19} />
-          <span className="text-sm">PulseAPI v0.1.0</span>
+
+          <span className="text-sm">
+            PulseAPI v0.1.0
+          </span>
         </div>
       </div>
 
