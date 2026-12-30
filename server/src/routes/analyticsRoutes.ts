@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../config/database.js";
-import { HEALTH_CHECK_URL } from "../services/healthCheck.js";
+import { configuredTarget } from "../services/monitorTarget.js";
 import { buildAnalytics, getAnalyticsRange, getWindow } from "../services/analytics.js";
 
 const router = Router();
@@ -16,7 +16,7 @@ router.get("/", async (req, res) => {
     const now = new Date();
     const { start, end } = getWindow(range, now);
     const monitor = await prisma.monitor.findFirst({
-      where: { name: "PulseAPI Health (Live)", url: HEALTH_CHECK_URL },
+      where: configuredTarget(process.env.PULSEAPI_PROBE_ORIGIN),
       orderBy: { id: "asc" },
       select: { id: true, name: true },
     });

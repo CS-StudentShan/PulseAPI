@@ -4,10 +4,12 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test test/analytics.test.mjs test/adminAuth.test.mjs",
+    "test": "node --test test/analytics.test.mjs test/adminAuth.test.mjs test/monitorTarget.test.mjs",
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "probe": "tsx src/probe.ts",
+    "probe:start": "node dist/probe.js"
   },
   "keywords": [],
   "author": "",

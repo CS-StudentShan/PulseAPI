@@ -1,6 +1,12 @@
 
 import { Router } from "express";
 import { prisma } from "../config/database.js";
+import { configuredTarget } from "../services/monitorTarget.js";
+
+function isManaged(monitor: { name: string; url: string }) {
+  const target = configuredTarget(process.env.PULSEAPI_PROBE_ORIGIN);
+  return monitor.name === target.name && monitor.url === target.url;
+}
 
 const router = Router();
 
@@ -65,6 +71,11 @@ router.post("/", async (req, res) => {
       return;
     }
 
+    if (isManaged({ name: name.trim(), url })) {
+      res.status(409).json({ message: "Configured probe target is managed by the worker" });
+      return;
+    }
+
     const monitor = await prisma.monitor.create({
       data: {
         name: name.trim(),
@@ -118,6 +129,15 @@ router.patch("/:id", async (req, res) => {
       return;
     }
 
+    if (isManaged(existing)) {
+      res.status(409).json({ message: "Configured probe target is managed by the worker" });
+      return;
+    }
+    if (isManaged({ name: name.trim(), url: existing.url })) {
+      res.status(409).json({ message: "Configured probe target is reserved" });
+      return;
+    }
+
     const monitor = await prisma.monitor.update({
       where: { id },
       data: {
@@ -144,6 +164,12 @@ router.delete("/:id", async (req, res) => {
       res.status(400).json({
         message: "Invalid monitor ID",
       });
+      return;
+    }
+
+    const existing = await prisma.monitor.findUnique({ where: { id } });
+    if (existing && isManaged(existing)) {
+      res.status(409).json({ message: "Configured probe target is managed by the worker" });
       return;
     }
 

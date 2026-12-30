@@ -9,6 +9,7 @@ import incidentRoutes from "./routes/incidentRoutes.js";
 import analyticsRoutes from "./routes/analyticsRoutes.js";
 import createAuthRoutes from "./routes/authRoutes.js";
 import { createAdminAuth } from "./services/adminAuth.js";
+import { configuredTarget } from "./services/monitorTarget.js";
 import { startMonitoringWorker } from "./workers/monitorWorker.js";
 
 dotenv.config();
@@ -19,6 +20,11 @@ const PORT = Number(process.env.PORT || 5000);
 const publicDemo =
   process.env.PUBLIC_DEMO === "true" ||
   process.env.NODE_ENV === "production";
+
+if (publicDemo && (!process.env.PULSEAPI_PROBE_ORIGIN ||
+    !configuredTarget(process.env.PULSEAPI_PROBE_ORIGIN).url.startsWith("https://"))) {
+  throw new Error("Public mode requires your own deployed HTTPS PULSEAPI_PROBE_ORIGIN and a dedicated demo database");
+}
 
 const adminAuth = createAdminAuth(publicDemo, process.env.PULSEAPI_ADMIN_KEY);
 
@@ -114,7 +120,8 @@ app.listen(
 
     if (
       !publicDemo &&
-      process.env.ENABLE_LOCAL_MONITORING === "true"
+      process.env.ENABLE_LOCAL_MONITORING === "true" &&
+      !process.env.PULSEAPI_PROBE_ORIGIN
     ) {
       startMonitoringWorker();
     }

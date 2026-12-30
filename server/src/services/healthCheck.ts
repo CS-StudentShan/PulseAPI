@@ -10,11 +10,11 @@ export interface HealthCheckResult {
   checkedAt: Date;
 }
 
-export async function performHealthCheck(): Promise<HealthCheckResult> {
+export async function performHealthCheck(targetUrl = HEALTH_CHECK_URL): Promise<HealthCheckResult> {
   const start = performance.now();
 
   try {
-    const response = await fetch(HEALTH_CHECK_URL, {
+    const response = await fetch(targetUrl, {
       method: "GET",
       signal: AbortSignal.timeout(5000),
       redirect: "error",

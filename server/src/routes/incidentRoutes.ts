@@ -1,11 +1,13 @@
 import { Router } from "express";
 import { prisma } from "../config/database.js";
+import { configuredTarget } from "../services/monitorTarget.js";
 
 const router = Router();
 
 router.get("/", async (_req, res) => {
   try {
     const incidents = await prisma.incident.findMany({
+      where: { monitor: configuredTarget(process.env.PULSEAPI_PROBE_ORIGIN) },
       include: {
         monitor: {
           select: {
@@ -46,10 +48,11 @@ router.get("/", async (_req, res) => {
 
 router.get("/stats", async (_req, res) => {
   try {
-    const total = await prisma.incident.count();
+    const monitor = configuredTarget(process.env.PULSEAPI_PROBE_ORIGIN);
+    const total = await prisma.incident.count({ where: { monitor } });
 
     const ongoing = await prisma.incident.count({
-      where: { resolvedAt: null },
+      where: { resolvedAt: null, monitor },
     });
 
     res.json({

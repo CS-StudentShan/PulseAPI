@@ -2,12 +2,13 @@
 import { prisma } from "../config/database.js";
 import {
   performHealthCheck,
-  HEALTH_CHECK_URL,
 } from "../services/healthCheck.js";
+import { localTarget } from "../services/monitorTarget.js";
+import type { MonitorTarget } from "../services/monitorTarget.js";
 
 let started = false;
 
-export function startMonitoringWorker() {
+export function startMonitoringWorker(target: MonitorTarget = localTarget, provision = false) {
   if (started) return;
 
   started = true;
@@ -16,15 +17,17 @@ export function startMonitoringWorker() {
 
   async function run() {
     try {
-      const monitor = await prisma.monitor.findFirst({
-        where: {
-          name: "PulseAPI Health (Live)",
-          url: HEALTH_CHECK_URL,
-          isActive: true,
-        },
+      let monitor = await prisma.monitor.findFirst({
+        where: { name: target.name, url: target.url },
+        orderBy: { id: "asc" },
       });
 
-      if (!monitor) return;
+      if (!monitor && provision) {
+        monitor = await prisma.monitor.create({
+          data: { name: target.name, url: target.url, interval: 60, isActive: true },
+        });
+      }
+      if (!monitor || !monitor.isActive) return;
 
       const elapsed = monitor.lastChecked
         ? Date.now() - monitor.lastChecked.getTime()
@@ -34,7 +37,7 @@ export function startMonitoringWorker() {
 
       if (elapsed < interval * 1000) return;
 
-      const result = await performHealthCheck();
+      const result = await performHealthCheck(target.url);
 
       await prisma.$transaction(async (tx) => {
         // Store the health check
@@ -127,7 +130,7 @@ export function startMonitoringWorker() {
         } ms`
       );
     } catch (error) {
-      console.error("[Worker] Monitoring error:", error);
+      console.error("[Worker] Monitoring check could not be persisted");
     } finally {
       setTimeout(run, 10000);
     }
