@@ -10,6 +10,7 @@ import Sidebar from "./components/layout/Sidebar";
 import Dashboard from "./pages/Dashboard";
 import Monitors from "./pages/Monitors";
 import Incidents from "./pages/Incidents";
+import Analytics from "./pages/Analytics";
 
 function App() {
   return (
@@ -34,6 +35,15 @@ function App() {
             element={
               <main className="flex-1 min-w-0 p-5 md:p-8">
                 <Incidents />
+              </main>
+            }
+          />
+
+          <Route
+            path="/analytics"
+            element={
+              <main className="flex-1 min-w-0 p-5 md:p-8">
+                <Analytics />
               </main>
             }
           />

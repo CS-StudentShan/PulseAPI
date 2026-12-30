@@ -6,6 +6,9 @@ import dotenv from "dotenv";
 
 import monitorRoutes from "./routes/monitorRoutes.js";
 import incidentRoutes from "./routes/incidentRoutes.js";
+import analyticsRoutes from "./routes/analyticsRoutes.js";
+import createAuthRoutes from "./routes/authRoutes.js";
+import { createAdminAuth } from "./services/adminAuth.js";
 import { startMonitoringWorker } from "./workers/monitorWorker.js";
 
 dotenv.config();
@@ -16,6 +19,8 @@ const PORT = Number(process.env.PORT || 5000);
 const publicDemo =
   process.env.PUBLIC_DEMO === "true" ||
   process.env.NODE_ENV === "production";
+
+const adminAuth = createAdminAuth(publicDemo, process.env.PULSEAPI_ADMIN_KEY);
 
 const simulateOutage =
   !publicDemo &&
@@ -74,24 +79,26 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-// Protect public demo from modifications
+// Authorize writes. Public demo and unconfigured instances are read-only.
 app.use("/api/monitors", (req, res, next) => {
-  const allowedMethods = ["GET", "HEAD", "OPTIONS"];
-
-  if (publicDemo && !allowedMethods.includes(req.method)) {
-    res.status(403).json({
-      message: "Public demo is read-only",
-    });
-
+  const access = adminAuth.monitorAccess(req.method, req.get("Authorization"));
+  if (access === 200) {
+    next();
     return;
   }
 
-  next();
+  res.status(access).json({
+    message: access === 403
+      ? "Monitor management is read-only"
+      : "Administrator authentication required",
+  });
 });
 
 // API routes
+app.use("/api/auth", createAuthRoutes(adminAuth));
 app.use("/api/monitors", monitorRoutes);
 app.use("/api/incidents", incidentRoutes);
+app.use("/api/analytics", analyticsRoutes);
 
 // Start server
 app.listen(
@@ -99,6 +106,7 @@ app.listen(
   publicDemo ? "0.0.0.0" : "127.0.0.1",
   () => {
     console.log(`PulseAPI backend running on port ${PORT}`);
+    console.log(`[Auth] Mode: ${adminAuth.mode}`);
 
     if (simulateOutage) {
       console.warn("[Testing] Local outage simulation enabled");

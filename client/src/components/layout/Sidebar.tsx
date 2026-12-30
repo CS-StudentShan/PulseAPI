@@ -25,6 +25,11 @@ const navigation = [
     icon: AlertTriangle,
     path: "/incidents",
   },
+  {
+    name: "Analytics",
+    icon: Activity,
+    path: "/analytics",
+  },
 ];
 
 export default function Sidebar() {

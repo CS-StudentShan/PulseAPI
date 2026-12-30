@@ -11,6 +11,8 @@ import {
 } from "../services/api";
 
 import type { Monitor } from "../types/monitor";
+import { adminHeaders, getAuthStatus, loginAdmin, logoutAdmin } from "../services/auth";
+import type { AuthStatus } from "../services/auth";
 
 const statusStyles = {
   operational: "text-emerald-400 bg-emerald-500/10",
@@ -25,6 +27,11 @@ export default function Monitors() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [auth, setAuth] = useState<AuthStatus | null>(null);
+  const [key, setKey] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const canWrite = auth?.canWrite === true;
 
   const [editingId, setEditingId] =
     useState<number | null>(null);
@@ -52,6 +59,81 @@ export default function Monitors() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    getAuthStatus()
+      .then((status) => { if (active) setAuth(status); })
+      .catch(() => { if (active) setAuthError("Unable to check access. Refresh the page."); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!canWrite || authBusy) return;
+    let active = true;
+    const timer = setInterval(() => {
+      getAuthStatus()
+        .then((status) => {
+          if (!active) return;
+          setAuth(status);
+          if (!status.canWrite) {
+            setShowForm(false);
+            setAuthError("Session expired. Sign in again.");
+          }
+        })
+        .catch(() => {
+          // Backend still checks authorization on every mutation.
+        });
+    }, 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [canWrite, authBusy]);
+
+  async function handleLogin(event: FormEvent) {
+    event.preventDefault();
+    setAuthBusy(true);
+    setAuthError("");
+    try {
+      await loginAdmin(key.trim());
+      setAuth(await getAuthStatus());
+    } catch {
+      setAuthError("Sign-in failed. Check your key or wait before retrying.");
+    } finally {
+      setKey("");
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    setAuthBusy(true);
+    setAuthError("");
+    setShowForm(false);
+    setAuth((previous) => previous ? { ...previous, canWrite: false } : null);
+    try {
+      await logoutAdmin();
+    } catch {
+      setAuthError("Signed out locally. Server session revocation could not be confirmed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function recheckAccess() {
+    try {
+      const status = await getAuthStatus();
+      setAuth(status);
+      if (!status.canWrite) {
+        setShowForm(false);
+        setAuthError("Administrator session unavailable. Sign in again.");
+      }
+    } catch {
+      setAuth(null);
+      setShowForm(false);
+      setAuthError("Unable to verify access. Refresh the page.");
+    }
+  }
+
   async function refreshMonitors() {
     setMonitors(await getMonitors());
   }
@@ -76,6 +158,7 @@ export default function Monitors() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!canWrite) return;
     setBusy(true);
     setError("");
 
@@ -84,19 +167,20 @@ export default function Monitors() {
         await updateMonitor(editingId, {
           name,
           interval,
-        });
+        }, adminHeaders());
       } else {
         await createMonitor({
           name,
           url,
           interval,
-        });
+        }, adminHeaders());
       }
 
       setShowForm(false);
       await refreshMonitors();
 
     } catch {
+      await recheckAccess();
       setError(
         "Unable to save or refresh monitors. Please check the current records."
       );
@@ -106,6 +190,7 @@ export default function Monitors() {
   }
 
   async function handleDelete(monitor: Monitor) {
+    if (!canWrite) return;
     const confirmed = window.confirm(
       `Delete ${monitor.name}? Its monitoring history will also be removed.`
     );
@@ -116,9 +201,10 @@ export default function Monitors() {
     setError("");
 
     try {
-      await deleteMonitor(monitor.id);
+      await deleteMonitor(monitor.id, adminHeaders());
       await refreshMonitors();
     } catch {
+      await recheckAccess();
       setError(
         "Unable to delete or refresh monitors. Please check the current records."
       );
@@ -145,7 +231,7 @@ export default function Monitors() {
 
         <button
           onClick={openCreateForm}
-          disabled={busy}
+          disabled={busy || !canWrite}
           className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 font-medium hover:bg-emerald-500 disabled:opacity-50"
         >
           <Plus size={19} />
@@ -153,6 +239,40 @@ export default function Monitors() {
         </button>
 
       </div>
+
+      <section className="mb-6 rounded-xl border border-slate-800 bg-[#101827] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Workspace access</h2>
+            <p className="mt-1 text-sm text-slate-400">
+              {!auth ? "Checking access…" : canWrite ? "Administrator · monitor management enabled"
+                : auth.mode === "public" ? "Public demo · read-only"
+                  : auth.mode === "unconfigured" ? "Read-only · local administrator key not configured"
+                    : "Sign in locally to create, edit or delete monitors."}
+            </p>
+          </div>
+          {canWrite && (
+            <button type="button" onClick={handleLogout} disabled={authBusy || busy}
+              className="rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-800 disabled:opacity-50">
+              Sign out
+            </button>
+          )}
+        </div>
+        {auth?.mode === "admin" && !canWrite && (
+          <form onSubmit={handleLogin} className="mt-4 flex flex-wrap gap-2">
+            <label htmlFor="admin-key" className="sr-only">Local administrator key</label>
+            <input id="admin-key" type="password" value={key} autoComplete="off"
+              onChange={(event) => setKey(event.target.value)} placeholder="Local administrator key"
+              required maxLength={64} disabled={authBusy}
+              className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm" />
+            <button type="submit" disabled={authBusy || key.trim().length !== 64}
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium hover:bg-emerald-500 disabled:opacity-50">
+              {authBusy ? "Signing in…" : "Sign in"}
+            </button>
+          </form>
+        )}
+        {authError && <p role="alert" className="mt-3 text-sm text-red-400">{authError}</p>}
+      </section>
 
       {/* Error Message */}
       {error && (
@@ -162,7 +282,7 @@ export default function Monitors() {
       )}
 
       {/* Create and Edit Form */}
-      {showForm && (
+      {showForm && canWrite && (
         <section className="mb-8 rounded-xl border border-slate-800 bg-[#101827] p-6">
 
           <div className="flex items-center justify-between mb-6">
@@ -320,7 +440,7 @@ export default function Monitors() {
 
                 <button
                   onClick={() => openEditForm(monitor)}
-                  disabled={busy}
+                  disabled={busy || !canWrite}
                   aria-label={`Edit ${monitor.name}`}
                   className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
                 >
@@ -329,7 +449,7 @@ export default function Monitors() {
 
                 <button
                   onClick={() => handleDelete(monitor)}
-                  disabled={busy}
+                  disabled={busy || !canWrite}
                   aria-label={`Delete ${monitor.name}`}
                   className="rounded-lg p-2 text-red-400 hover:bg-red-500/10"
                 >

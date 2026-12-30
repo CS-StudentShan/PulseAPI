@@ -54,21 +54,22 @@ export async function getStats() {
   return response.data;
 }
 
-export async function createMonitor(data: CreateMonitorData) {
-  const response = await api.post("/monitors", data);
+export async function createMonitor(data: CreateMonitorData, headers: Record<string, string>) {
+  const response = await api.post("/monitors", data, { headers });
   return response.data;
 }
 
 export async function updateMonitor(
   id: number,
-  data: UpdateMonitorData
+  data: UpdateMonitorData,
+  headers: Record<string, string>
 ) {
-  const response = await api.patch(`/monitors/${id}`, data);
+  const response = await api.patch(`/monitors/${id}`, data, { headers });
   return response.data;
 }
 
-export async function deleteMonitor(id: number) {
-  await api.delete(`/monitors/${id}`);
+export async function deleteMonitor(id: number, headers: Record<string, string>) {
+  await api.delete(`/monitors/${id}`, { headers });
 }
 
 export default api;
