@@ -7,6 +7,7 @@ import dotenv from "dotenv";
 import monitorRoutes from "./routes/monitorRoutes.js";
 import incidentRoutes from "./routes/incidentRoutes.js";
 import analyticsRoutes from "./routes/analyticsRoutes.js";
+import readinessRoutes from "./routes/readinessRoutes.js";
 import createAuthRoutes from "./routes/authRoutes.js";
 import { createAdminAuth } from "./services/adminAuth.js";
 import { configuredTarget } from "./services/monitorTarget.js";
@@ -101,6 +102,7 @@ app.use("/api/monitors", (req, res, next) => {
 });
 
 // API routes
+app.use("/api/ready", readinessRoutes);
 app.use("/api/auth", createAuthRoutes(adminAuth));
 app.use("/api/monitors", monitorRoutes);
 app.use("/api/incidents", incidentRoutes);

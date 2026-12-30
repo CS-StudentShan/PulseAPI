@@ -11,6 +11,7 @@ import Header from "../components/layout/Header";
 import StatCard from "../components/dashboard/StatCard";
 import LatencyChart from "../components/dashboard/LatencyChart";
 import MonitorTable from "../components/dashboard/MonitorTable";
+import DependencyStatus from "../components/dashboard/DependencyStatus";
 import { useDashboard } from "../hooks/useDashboard";
 
 export default function Dashboard() {
@@ -21,6 +22,8 @@ export default function Dashboard() {
 
       {/* Dashboard Header */}
       <Header />
+
+      <DependencyStatus />
 
       {/* Loading State */}
       {loading ? (
