@@ -13,6 +13,8 @@ export interface Monitor {
   responseTime: number | null;
   uptime: number | null;
   lastChecked: string;
+  isManaged?: boolean;
+  freshness?: "fresh" | "stale" | "waiting";
   interval?: number;
   isActive?: boolean;
   createdAt?: string;

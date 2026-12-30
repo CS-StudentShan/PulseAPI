@@ -30,6 +30,8 @@ jobs:
         env:
           DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
         run: npx prisma generate --config prisma7.config.ts
+      - name: Test public snapshot export
+        run: node --test scripts/export-public-snapshot.test.mjs
       - name: Run server unit tests
         working-directory: server
         run: npm test
@@ -39,6 +41,9 @@ jobs:
       - name: Install client dependencies
         working-directory: client
         run: npm ci
+      - name: Run client unit tests
+        working-directory: client
+        run: npm test
       - name: Build client
         working-directory: client
         run: npm run build

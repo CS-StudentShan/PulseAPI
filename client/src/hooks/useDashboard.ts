@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { getMonitors, getStats } from "../services/api";
+import { getOverview } from "../services/api";
 import type { DashboardStats } from "../services/api";
 import type { Monitor } from "../types/monitor";
 
@@ -16,10 +16,7 @@ export function useDashboard() {
 
     async function fetchDashboard() {
       try {
-        const [monitorData, statsData] = await Promise.all([
-          getMonitors(),
-          getStats(),
-        ]);
+        const { monitors: monitorData, stats: statsData } = await getOverview();
 
         if (active) {
           setMonitors(monitorData);

@@ -424,7 +424,7 @@ export default function Monitors() {
                     Interval: {monitor.interval ?? 60}s
                     {monitor.isActive === false
                       ? " · Inactive"
-                      : ""}
+                      : ""}{monitor.isManaged ? " · Managed probe" : ""}
                   </p>
                 </div>
 
@@ -435,12 +435,13 @@ export default function Monitors() {
                 <span
                   className={`rounded-full px-3 py-1 text-xs capitalize ${statusStyles[monitor.status]}`}
                 >
-                  {monitor.status}
+                  {monitor.freshness === "stale" ? "Stale" : monitor.status}
                 </span>
 
                 <button
                   onClick={() => openEditForm(monitor)}
-                  disabled={busy || !canWrite}
+                  disabled={busy || !canWrite || monitor.isManaged}
+                  title={monitor.isManaged ? "Configured probe target is managed by the worker" : undefined}
                   aria-label={`Edit ${monitor.name}`}
                   className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
                 >
@@ -449,7 +450,8 @@ export default function Monitors() {
 
                 <button
                   onClick={() => handleDelete(monitor)}
-                  disabled={busy || !canWrite}
+                  disabled={busy || !canWrite || monitor.isManaged}
+                  title={monitor.isManaged ? "Configured probe target is managed by the worker" : undefined}
                   aria-label={`Delete ${monitor.name}`}
                   className="rounded-lg p-2 text-red-400 hover:bg-red-500/10"
                 >

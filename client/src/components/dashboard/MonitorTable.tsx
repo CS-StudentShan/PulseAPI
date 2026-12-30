@@ -85,7 +85,7 @@ export default function MonitorTable({
                       className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs capitalize ${statusStyles[monitor.status]}`}
                     >
                       <span className="h-2 w-2 rounded-full bg-current" />
-                      {monitor.status}
+                      {monitor.freshness === "stale" ? "Stale" : monitor.status}
                     </span>
                   </td>
 

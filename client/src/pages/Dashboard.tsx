@@ -72,7 +72,7 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
 
             <StatCard
-              title="Total Monitors"
+              title="Live Targets"
               value={String(stats.total)}
               description={`${stats.operational} operational`}
               icon={Globe}
@@ -80,17 +80,17 @@ export default function Dashboard() {
             />
 
             <StatCard
-              title="Average Uptime"
-              value={`${stats.averageUptime.toFixed(2)}%`}
-              description="Across all endpoints"
+              title="Observed Uptime"
+              value={stats.averageUptime === null ? "—" : `${stats.averageUptime.toFixed(2)}%`}
+              description={`${stats.checks} recorded checks · 24h`}
               icon={Activity}
               color="text-emerald-400"
             />
 
             <StatCard
               title="Average Response"
-              value={`${stats.averageLatency} ms`}
-              description="Responding endpoints"
+              value={stats.averageLatency === null ? "—" : `${stats.averageLatency} ms`}
+              description="Successful checks · 24h"
               icon={Clock}
               color="text-purple-400"
             />
@@ -99,9 +99,9 @@ export default function Dashboard() {
               title="Endpoints Down"
               value={String(stats.down)}
               description={
-                stats.down > 0
+                stats.freshness !== "fresh" ? "No current observation" : stats.down > 0
                   ? "Requires attention"
-                  : "No active outages"
+                  : "Latest check succeeded"
               }
               icon={AlertTriangle}
               color={
@@ -112,6 +112,12 @@ export default function Dashboard() {
             />
 
           </div>
+
+          {stats.freshness !== "fresh" && (
+            <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-300">
+              {stats.freshness === "stale" ? "Monitoring data is stale. The latest service status is unknown." : "Waiting for the first recorded health check."}
+            </div>
+          )}
 
           {/* Monitoring Summary */}
           <div className="flex flex-wrap items-center gap-5 rounded-xl border border-slate-800 bg-[#101827] px-6 py-4 mb-8">
@@ -151,7 +157,7 @@ export default function Dashboard() {
 
             <p>PulseAPI · Developer Intelligence Platform</p>
 
-            <p>Demo monitoring data · Backend connected</p>
+            <p>Recorded health checks · PostgreSQL · Local test history may contain simulated outages</p>
 
           </footer>
 

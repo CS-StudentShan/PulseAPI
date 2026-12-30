@@ -22,8 +22,10 @@ export interface DashboardStats {
   down: number;
   degraded: number;
   pending: number;
-  averageUptime: number;
-  averageLatency: number;
+  averageUptime: number | null;
+  averageLatency: number | null;
+  checks: number;
+  freshness: "fresh" | "stale" | "waiting";
 }
 
 export interface CreateMonitorData {
@@ -44,6 +46,11 @@ export async function getHealth() {
 
 export async function getMonitors() {
   const response = await api.get<Monitor[]>("/monitors");
+  return response.data;
+}
+
+export async function getOverview() {
+  const response = await api.get<{ monitors: Monitor[]; stats: DashboardStats }>("/monitors/overview");
   return response.data;
 }
 

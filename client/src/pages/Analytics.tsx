@@ -5,6 +5,7 @@ import {
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import api from "../services/api";
+import { analyticsCsv } from "../utils/analyticsCsv";
 
 type Range = "24h" | "7d" | "30d";
 
@@ -105,13 +106,30 @@ export default function Analytics() {
   const tooltipLabel = (value: unknown) => new Date(String(value)).toLocaleString();
   const hasChecks = !!summary?.checks;
 
+  function downloadCsv() {
+    if (!report) return;
+    const blob = new Blob([analyticsCsv(report.points)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `pulseapi-analytics-${range}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  const targetUptime = 99.9;
+  const observed = summary && summary.checks > 0
+    ? summary.successful / summary.checks * 100 : null;
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 text-sm font-medium text-emerald-400">WORKSPACE / ANALYTICS</p>
           <h1 className="text-3xl font-bold">Reliability Analytics</h1>
-          <p className="mt-2 text-sm text-slate-400">Historical performance of the PulseAPI live health monitor.</p>
+          <p className="mt-2 text-sm text-slate-400">Historical performance of the configured PulseAPI monitor.</p>
         </div>
         <div className="flex flex-wrap gap-1 rounded-lg border border-slate-800 bg-[#111927] p-1" aria-label="Reporting period">
           {ranges.map((option) => (
@@ -127,6 +145,21 @@ export default function Analytics() {
           ))}
         </div>
       </header>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#111927] p-4">
+        <div>
+          <p className="text-sm font-medium">Observed reliability objective · {targetUptime}%</p>
+          <p className="mt-1 text-xs text-slate-400">
+            {observed === null ? "No observations yet" : observed >= targetUptime
+              ? "Recorded checks meet the objective" : "Recorded checks are below the objective"}
+            {" · "}sample-based comparison, not a continuous uptime guarantee.
+          </p>
+        </div>
+        <button type="button" onClick={downloadCsv} disabled={!report}
+          className="rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-800 disabled:opacity-50">
+          Export CSV
+        </button>
+      </div>
 
       <div className="flex flex-wrap justify-between gap-3 text-xs text-slate-400">
         <span>{report?.monitorName ?? "PulseAPI Health (Live)"} · {summary?.checks ?? "—"} recorded checks</span>
@@ -222,7 +255,7 @@ export default function Analytics() {
       </section>
 
       <p className="text-xs leading-relaxed text-slate-500">
-        Excludes inactive sample monitors. Historical local outage simulations are included in the recorded data. Uptime reflects observed checks, not continuous availability. Empty intervals are gaps, not failures. MTTR measures full duration of incidents resolved within the selected period.
+        Excludes inactive sample monitors. Local history may contain controlled outage simulations; use a fresh independent target for production measurements. Uptime reflects observed checks, not continuous availability. Empty intervals are gaps, not failures. MTTR measures full duration of incidents resolved within the selected period.
       </p>
     </div>
   );
